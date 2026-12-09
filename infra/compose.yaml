@@ -2,7 +2,7 @@ name: tfg-operaciones
 
 services:
   keep-frontend:
-    image: ${KEEP_UI_IMAGE:-us-central1-docker.pkg.dev/keephq/keep/keep-ui:latest}
+    image: ${KEEP_UI_IMAGE:-us-central1-docker.pkg.dev/keephq/keep/keep-ui@sha256:d9df278af5706ed4ea5646eb4b269ec1c7c77b30ef1ffc2013dc7421842a2fc3}
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"
@@ -18,8 +18,17 @@ services:
     depends_on:
       - keep-backend
 
+  keep-storage:
+    image: ${KEEP_API_IMAGE:-us-central1-docker.pkg.dev/keephq/keep/keep-api@sha256:f9f88b758da5422d4a0e71632f6337b0d649dfe66e16ced2b8f43ca6ab1860af}
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["chown 1000:1000 /state"]
+    network_mode: none
+    volumes:
+      - keep-state:/state
+
   keep-backend:
-    image: ${KEEP_API_IMAGE:-us-central1-docker.pkg.dev/keephq/keep/keep-api:latest}
+    image: ${KEEP_API_IMAGE:-us-central1-docker.pkg.dev/keephq/keep/keep-api@sha256:f9f88b758da5422d4a0e71632f6337b0d649dfe66e16ced2b8f43ca6ab1860af}
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
@@ -37,9 +46,12 @@ services:
       USE_NGROK: "false"
     volumes:
       - keep-state:/state
+    depends_on:
+      keep-storage:
+        condition: service_completed_successfully
 
   keep-websocket-server:
-    image: quay.io/soketi/soketi:1.4-16-debian
+    image: quay.io/soketi/soketi@sha256:7c8ae6df022b1393f3fba3f4d8c8731299c978838fd90c7b7e0adb8f353cf258
     restart: unless-stopped
     ports:
       - "127.0.0.1:6001:6001"
@@ -49,7 +61,7 @@ services:
       SOKETI_DEFAULT_APP_SECRET: ${KEEP_SECRET:?configure KEEP_SECRET}
 
   grafana:
-    image: ${GRAFANA_IMAGE:-grafana/grafana:latest}
+    image: ${GRAFANA_IMAGE:-grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2}
     restart: unless-stopped
     ports:
       - "127.0.0.1:3001:3000"
@@ -63,7 +75,7 @@ services:
       - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
 
   prometheus:
-    image: ${PROMETHEUS_IMAGE:-prom/prometheus:latest}
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06}
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -73,14 +85,14 @@ services:
       - prometheus-state:/prometheus
 
   blackbox:
-    image: ${BLACKBOX_IMAGE:-prom/blackbox-exporter:latest}
+    image: ${BLACKBOX_IMAGE:-prom/blackbox-exporter@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e}
     restart: unless-stopped
     command: ["--config.file=/etc/blackbox_exporter/config.yml"]
     volumes:
       - ./prometheus/blackbox.yaml:/etc/blackbox_exporter/config.yml:ro
 
   nginx-demo:
-    image: ${NGINX_IMAGE:-nginx:stable-alpine}
+    image: ${NGINX_IMAGE:-nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3}
     restart: unless-stopped
     ports:
       - "127.0.0.1:8088:80"
