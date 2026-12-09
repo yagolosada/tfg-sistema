@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from .incidentes import ErrorKeep, IncidentesKeep
 from .politica import autorizar_reinicio, autorizar_restauracion_proxy
 
 MODELO = "qwen2.5:1.5b"
@@ -37,9 +38,10 @@ PATRON_FECHA = re.compile(r"[0-9TZt .:+-]{10,64}")
 
 
 class Remediador:
-    def __init__(self, base: Path):
+    def __init__(self, base: Path, incidentes: IncidentesKeep | None = None):
         self.base = base
         self.lock = threading.Lock()
+        self.incidentes = incidentes
         with closing(sqlite3.connect(self.base)) as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS intentos "
@@ -65,7 +67,20 @@ class Remediador:
             raise ValueError("Inicio de episodio no valido")
 
         with self.lock:
-            return self.evaluar(tipo, estado, huella, inicio)
+            if self.incidentes is None:
+                return self.evaluar(tipo, estado, huella, inicio)
+            incidente = self.incidentes.abrir(tipo, huella, inicio)
+            identificador = incidente["id"]
+            resultado = self.incidentes.resultado(identificador)
+            if resultado is None:
+                resultado = self.evaluar(tipo, estado, huella, inicio)
+                self.incidentes.conservar(identificador, resultado)
+            estado_incidente = self.incidentes.publicar(
+                incidente, resultado, nota_operativa(resultado)
+            )
+            return dict(
+                resultado, incidente_id=identificador, estado_incidente=estado_incidente
+            )
 
     def evaluar(self, tipo, estado, huella, inicio):
         with closing(sqlite3.connect(self.base)) as db:
@@ -309,7 +324,8 @@ def nota_operativa(resultado):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     token = os.environ["TFG_REMEDIACION_TOKEN"]
-    remediador = Remediador(Path(os.environ["STATE_DIRECTORY"]) / "remediacion.sqlite")
+    base = Path(os.environ["STATE_DIRECTORY"]) / "remediacion.sqlite"
+    remediador = Remediador(base, incidentes=IncidentesKeep(base))
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -334,6 +350,10 @@ def main():
                 alerta = json.loads(self.rfile.read(longitud))
                 resultado = remediador.procesar(alerta)
                 resultado["nota_operativa"] = nota_operativa(resultado)
+            except ErrorKeep as exc:
+                logging.warning("%s", exc)
+                self.responder(503, {"error": "incidente_keep_pendiente"})
+                return
             except ValueError as exc:
                 self.responder(400, {"error": str(exc)})
                 return

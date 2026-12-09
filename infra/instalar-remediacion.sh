@@ -7,7 +7,8 @@ ollama_url=${1:-http://192.168.1.51:11434}
 gateway=$(sudo docker network inspect tfg-operaciones_default --format '{{(index .IPAM.Config 0).Gateway}}')
 
 sudo install -d -m 0755 /opt/tfg-remediacion/remediacion
-sudo install -m 0644 remediacion/politica.py remediacion/servicio.py /opt/tfg-remediacion/remediacion/
+sudo install -m 0644 remediacion/incidentes.py remediacion/politica.py remediacion/servicio.py \
+    /opt/tfg-remediacion/remediacion/
 sudo install -m 0644 remediacion/tfg-remediacion.service /etc/systemd/system/
 sudo install -d -m 0755 /etc/systemd/system/tfg-remediacion.service.d
 printf '[Service]\nReadWritePaths="%s/api/estado"\nInaccessiblePaths="%s/api/privado"\n' "$base" "$base" |

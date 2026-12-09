@@ -1,7 +1,7 @@
 workflow:
   id: tfg-remediacion
   name: Diagnostico y recuperacion de Nginx
-  description: Evalua alertas de laboratorio y verifica la recuperacion del servicio de prueba.
+  description: Abre un incidente, evalua la alerta y solo cierra el incidente tras verificar una correccion automatica.
   triggers:
     - type: alert
       filters:
@@ -28,7 +28,7 @@ workflow:
         with:
           url: "{{ secrets.remediation_url }}"
           method: POST
-          timeout: 40
+          timeout: 75
           headers:
             Authorization: "Bearer {{ secrets.remediation_token }}"
           body:
@@ -50,4 +50,5 @@ workflow:
             fingerprint: "{{ alert.fingerprint }}"
             enrichments:
               tfg_resultado: "{{ steps.diagnosticar-y-verificar.results.body.resultado }}"
+              tfg_incidente_id: "{{ steps.diagnosticar-y-verificar.results.body.incidente_id }}"
               note: "{{ steps.diagnosticar-y-verificar.results.body.nota_operativa }}"
