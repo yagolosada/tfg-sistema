@@ -80,7 +80,7 @@ class Remediador:
         if tipo == "api_dependencia":
             evidencia["api_salud_http"] = self.estado_http("http://127.0.0.1:8089/api/v1/salud")
             evidencia["api_datos_http"] = self.estado_http("http://127.0.0.1:8089/api/v1/datos")
-            evidencia["dependencia_http"] = self.estado_http("http://127.0.0.1:8090/estado")
+            evidencia["dependencia_http"] = self.estado_http("http://127.0.0.1:8090/salud")
             referencia, actual = self.upstreams()
             evidencia.update(
                 destino_referencia=referencia,
@@ -91,12 +91,25 @@ class Remediador:
         else:
             http, activo = self.http_operativo(), self.nginx_activo()
             evidencia.update(http_200=http, nginx_activo=activo)
+        revision = {"resultado": "revision_manual", "motivo": "sin_correccion_autorizada_para_la_evidencia"}
+        if (
+            evidencia.get("api_salud_http") == 200
+            and evidencia.get("api_datos_http") == 401
+            and evidencia.get("dependencia_http") == 200
+        ):
+            revision.update(
+                motivo="credencial_rechazada",
+                siguiente_paso=(
+                    "La dependencia responde, pero rechaza la credencial del proxy. "
+                    "El operador debe comprobar la rotación y sincronizar la credencial autorizada."
+                ),
+            )
         try:
             diagnostico, accion, latencia = self.consultar_modelo(evidencia)
         except (OSError, HTTPException, ValueError, KeyError, TypeError):
             return {
-                "resultado": "revision_manual",
-                "motivo": "modelo_no_disponible",
+                **revision,
+                "estado_modelo": "no_disponible",
                 "evidencia": evidencia,
             }
 
@@ -109,11 +122,7 @@ class Remediador:
         reiniciar = autorizar_reinicio(tipo, estado, accion, http, activo)
         restaurar_proxy = autorizar_restauracion_proxy(estado, accion, evidencia)
         if not (reiniciar or restaurar_proxy):
-            return dict(
-                resultado,
-                resultado="revision_manual",
-                motivo="sin_correccion_autorizada_para_la_evidencia",
-            )
+            return dict(resultado, **revision)
 
         with closing(sqlite3.connect(self.base)) as db:
             db.execute("INSERT INTO intentos VALUES (?, ?)", (huella, inicio))
@@ -241,7 +250,9 @@ class Remediador:
                 "de referencia del proxy Nginx. Si la ruta activa es distinta, la dependencia "
                 "responde 200 y la API de datos responde 503, elige restaurar_proxy_api. "
                 "Ejemplo: ruta distinta, dependencia 200, datos 503 => restaurar_proxy_api. "
-                "Ejemplo: dependencia 503, datos 503 => revision_manual."
+                "Ejemplo: dependencia 503, datos 503 => revision_manual. "
+                "Si datos responde 401 y salud y dependencia responden 200, la API no acepta "
+                "la credencial del proxy. Elige revision_manual y pide sincronizar la credencial."
             )
             ruta = {
                 True: "distinta de la configuracion validada",
@@ -280,6 +291,21 @@ class Remediador:
         return diagnostico[:400], accion, round(registro["total_duration"] / 1e9, 3)
 
 
+def nota_operativa(resultado):
+    """Resume el resultado comprobado para mostrarlo en la ficha de Keep."""
+    if resultado.get("siguiente_paso"):
+        return "Intervención del operador. " + resultado["siguiente_paso"]
+    if resultado["resultado"] == "recuperado":
+        accion = {
+            "reiniciar_nginx_demo": "Se inició Nginx",
+            "restaurar_proxy_api": "Se restauró la ruta de referencia",
+        }[resultado["accion_ejecutada"]]
+        return f"{accion}. Recuperación verificada con HTTP 200."
+    if resultado["resultado"] == "duplicado":
+        return "El episodio ya tiene un intento registrado. No se repite el cambio."
+    return "Revisión manual. No se pudo confirmar una recuperación automática."
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     token = os.environ["TFG_REMEDIACION_TOKEN"]
@@ -307,6 +333,7 @@ def main():
                     raise ValueError("Tamano de peticion no admitido")
                 alerta = json.loads(self.rfile.read(longitud))
                 resultado = remediador.procesar(alerta)
+                resultado["nota_operativa"] = nota_operativa(resultado)
             except ValueError as exc:
                 self.responder(400, {"error": str(exc)})
                 return

@@ -10,7 +10,7 @@ sudo install -d -m 0755 /opt/tfg-remediacion/remediacion
 sudo install -m 0644 remediacion/politica.py remediacion/servicio.py /opt/tfg-remediacion/remediacion/
 sudo install -m 0644 remediacion/tfg-remediacion.service /etc/systemd/system/
 sudo install -d -m 0755 /etc/systemd/system/tfg-remediacion.service.d
-printf '[Service]\nReadWritePaths="%s/api/estado"\n' "$base" |
+printf '[Service]\nReadWritePaths="%s/api/estado"\nInaccessiblePaths="%s/api/privado"\n' "$base" "$base" |
     sudo tee /etc/systemd/system/tfg-remediacion.service.d/10-proxy.conf >/dev/null
 if sudo test -f /etc/tfg-remediacion.env; then
     token=$(sudo sed -n 's/^TFG_REMEDIACION_TOKEN=//p' /etc/tfg-remediacion.env)
@@ -26,7 +26,15 @@ fi
 sudo systemctl daemon-reload
 sudo systemctl enable tfg-remediacion.service
 sudo systemctl restart tfg-remediacion.service
-curl -fsS --retry 4 --retry-connrefused "http://$gateway:8079/healthz"
+intento=0
+until curl -fs --max-time 2 "http://$gateway:8079/healthz" >/dev/null; do
+    intento=$((intento + 1))
+    if [ "$intento" -ge 20 ]; then
+        printf 'El ejecutor no respondió. Revisar la unidad tfg-remediacion.\n' >&2
+        exit 1
+    fi
+    sleep 1
+done
 
 keep=http://127.0.0.1:8080
 auth='Authorization: Bearer laboratorio-local'

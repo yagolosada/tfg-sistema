@@ -1,3 +1,5 @@
 infra/.env
+infra/api/privado/
+entrega/
 __pycache__/
 *.pyc

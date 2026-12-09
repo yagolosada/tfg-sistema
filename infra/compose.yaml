@@ -67,6 +67,7 @@ services:
       - "127.0.0.1:3001:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?configure GRAFANA_PASSWORD}
+      GF_SERVER_ROOT_URL: http://localhost:3001
       KEEP_GRAFANA_KEY: ${KEEP_GRAFANA_KEY:-}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -113,6 +114,7 @@ services:
       - ./api/entrada.conf:/etc/nginx/conf.d/default.conf:ro
       - ./api/referencia.inc:/etc/nginx/tfg-proxy-base.inc:ro
       - ./api/estado:/var/tfg-api:ro
+      - ./api/privado/proxy:/run/tfg-credencial:ro
     depends_on:
       - api-dependencia
 
@@ -124,6 +126,7 @@ services:
     volumes:
       - ./api/dependencia.conf:/etc/nginx/conf.d/default.conf:ro
       - ./api/estado:/var/tfg-api:ro
+      - ./api/privado/dependencia:/run/tfg-credencial:ro
 
 volumes:
   keep-state:

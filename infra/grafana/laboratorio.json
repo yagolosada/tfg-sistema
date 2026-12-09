@@ -2,7 +2,7 @@
   "uid": "tfg-laboratorio",
   "title": "Estado de los servicios de laboratorio",
   "schemaVersion": 40,
-  "version": 2,
+  "version": 3,
   "refresh": "10s",
   "time": {
     "from": "now-15m",
@@ -21,7 +21,7 @@
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 9
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -63,9 +63,9 @@
       "title": "Tiempo de la sonda HTTP",
       "type": "timeseries",
       "gridPos": {
-        "x": 0,
-        "y": 9,
-        "w": 24,
+        "x": 14,
+        "y": 7,
+        "w": 10,
         "h": 8
       },
       "datasource": {
@@ -92,9 +92,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 17,
-        "w": 24,
-        "h": 9
+        "y": 7,
+        "w": 14,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -111,8 +111,45 @@
         "defaults": {
           "min": 190,
           "max": 520,
-          "decimals": 0
-        }
+          "decimals": 0,
+          "custom": {
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "datos"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "salud"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {

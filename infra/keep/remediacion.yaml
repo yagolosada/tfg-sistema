@@ -21,7 +21,7 @@ workflow:
           value: api_dependencia
         - key: status
           value: firing
-  actions:
+  steps:
     - name: diagnosticar-y-verificar
       provider:
         type: http
@@ -36,3 +36,18 @@ workflow:
             estado: "{{ alert.status }}"
             huella: "{{ alert.fingerprint }}"
             inicio: "{{ alert.firingStartTimeSinceLastResolved }}"
+  actions:
+    - name: publicar-resultado-en-keep
+      provider:
+        type: http
+        with:
+          url: http://keep-backend:8080/alerts/enrich
+          method: POST
+          timeout: 10
+          headers:
+            Authorization: Bearer laboratorio-local
+          body:
+            fingerprint: "{{ alert.fingerprint }}"
+            enrichments:
+              tfg_resultado: "{{ steps.diagnosticar-y-verificar.results.body.resultado }}"
+              note: "{{ steps.diagnosticar-y-verificar.results.body.nota_operativa }}"

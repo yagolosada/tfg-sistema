@@ -119,3 +119,21 @@ class RemediadorTests(unittest.TestCase):
             "revision_manual",
         )
         self.remediador.restaurar_proxy_api.assert_not_called()
+
+    def test_api_401_pide_intervencion_sin_tocar_credenciales(self):
+        self.remediador.estado_http = Mock(side_effect=[200, 401, 200])
+        self.remediador.upstreams = Mock(return_value=(
+            "http://api-dependencia:80/estado",
+            "http://api-dependencia:80/estado",
+        ))
+        self.remediador.consultar_modelo.return_value = (
+            "La dependencia rechaza la credencial", "revision_manual", 0.1
+        )
+        self.remediador.restaurar_proxy_api = Mock()
+        resultado = self.remediador.procesar(dict(ALERTA, tipo="api_dependencia"))
+        self.assertEqual(resultado["resultado"], "revision_manual")
+        self.assertEqual(resultado["motivo"], "credencial_rechazada")
+        self.assertIn("credencial", resultado["siguiente_paso"])
+        self.assertEqual(resultado["evidencia"]["api_datos_http"], 401)
+        self.remediador.restaurar_proxy_api.assert_not_called()
+        self.remediador.iniciar_nginx.assert_not_called()
