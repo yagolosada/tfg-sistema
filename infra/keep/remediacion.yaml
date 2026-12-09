@@ -1,0 +1,38 @@
+workflow:
+  id: tfg-remediacion
+  name: Diagnostico y recuperacion de Nginx
+  description: Evalua alertas de laboratorio y verifica la recuperacion del servicio de prueba.
+  triggers:
+    - type: alert
+      filters:
+        - key: tfg_tipo
+          value: nginx_demo_http
+        - key: status
+          value: firing
+    - type: alert
+      filters:
+        - key: tfg_tipo
+          value: disco_alto
+        - key: status
+          value: firing
+    - type: alert
+      filters:
+        - key: tfg_tipo
+          value: api_dependencia
+        - key: status
+          value: firing
+  actions:
+    - name: diagnosticar-y-verificar
+      provider:
+        type: http
+        with:
+          url: "{{ secrets.remediation_url }}"
+          method: POST
+          timeout: 40
+          headers:
+            Authorization: "Bearer {{ secrets.remediation_token }}"
+          body:
+            tipo: "{{ alert.tfg_tipo }}"
+            estado: "{{ alert.status }}"
+            huella: "{{ alert.fingerprint }}"
+            inicio: "{{ alert.firingStartTimeSinceLastResolved }}"

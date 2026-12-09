@@ -67,12 +67,16 @@ services:
       - "127.0.0.1:3001:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?configure GRAFANA_PASSWORD}
+      KEEP_GRAFANA_KEY: ${KEEP_GRAFANA_KEY:-}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     volumes:
       - grafana-state:/var/lib/grafana
       - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./grafana/alerting.yaml:/etc/grafana/provisioning/alerting/laboratorio.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/laboratorio.yaml:ro
+      - ./grafana/laboratorio.json:/etc/grafana/laboratorio/dashboard.json:ro
 
   prometheus:
     image: ${PROMETHEUS_IMAGE:-prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06}
@@ -98,6 +102,28 @@ services:
       - "127.0.0.1:8088:80"
     volumes:
       - ./nginx/index.html:/usr/share/nginx/html/index.html:ro
+
+
+  api-demo:
+    image: ${NGINX_IMAGE:-nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8089:80"
+    volumes:
+      - ./api/entrada.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./api/referencia.inc:/etc/nginx/tfg-proxy-base.inc:ro
+      - ./api/estado:/var/tfg-api:ro
+    depends_on:
+      - api-dependencia
+
+  api-dependencia:
+    image: ${NGINX_IMAGE:-nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:80"
+    volumes:
+      - ./api/dependencia.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./api/estado:/var/tfg-api:ro
 
 volumes:
   keep-state:

@@ -1,0 +1,114 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Keep laboratorio
+    receivers:
+      - uid: keep-laboratorio
+        type: webhook
+        settings:
+          url: http://keep-backend:8080/alerts/event/grafana
+          httpMethod: POST
+          headers:
+            X-API-KEY: $KEEP_GRAFANA_KEY
+
+groups:
+  - orgId: 1
+    name: Servicio web
+    folder: Laboratorio ASIR
+    interval: 10s
+    rules:
+      - uid: tfg-nginx-http
+        title: Nginx de laboratorio sin respuesta
+        condition: B
+        for: 10s
+        noDataState: NoData
+        execErrState: Error
+        dashboardUid: tfg-laboratorio
+        panelId: 1
+        notification_settings:
+          receiver: Keep laboratorio
+          group_wait: 0s
+          group_interval: 10s
+          repeat_interval: 5m
+        labels:
+          tfg_tipo: nginx_demo_http
+          severity: critical
+        annotations:
+          summary: La sonda HTTP de Nginx ha fallado.
+          description: Blackbox Exporter no ha recibido una respuesta HTTP satisfactoria.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange:
+              from: 60
+              to: 0
+            model:
+              refId: A
+              expr: 'probe_success{job="nginx-http"}'
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - type: query
+                  evaluator:
+                    type: lt
+                    params: [1]
+      - uid: tfg-api-dependencia
+        title: API de laboratorio degradada
+        condition: B
+        for: 10s
+        noDataState: NoData
+        execErrState: Error
+        dashboardUid: tfg-laboratorio
+        panelId: 3
+        notification_settings:
+          receiver: Keep laboratorio
+          group_wait: 0s
+          group_interval: 10s
+          repeat_interval: 5m
+        labels:
+          tfg_tipo: api_dependencia
+          severity: warning
+        annotations:
+          summary: La API publica responde con un estado HTTP no saludable.
+          description: Comparar la salud de la API con la respuesta de la ruta que depende del servicio posterior.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange:
+              from: 60
+              to: 0
+            model:
+              refId: A
+              expr: 'probe_success{job="api-http",ruta="datos"}'
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - type: query
+                  evaluator:
+                    type: lt
+                    params: [1]

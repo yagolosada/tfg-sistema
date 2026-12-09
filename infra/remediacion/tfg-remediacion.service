@@ -1,0 +1,21 @@
+[Unit]
+Description=Remediacion del laboratorio ASIR
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/tfg-remediacion.env
+WorkingDirectory=/opt/tfg-remediacion
+ExecStart=/usr/bin/python3 -m remediacion.servicio
+StateDirectory=tfg-remediacion
+Restart=on-failure
+RestartSec=3
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
